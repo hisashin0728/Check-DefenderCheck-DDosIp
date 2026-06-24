@@ -1,0 +1,56 @@
+{
+  "properties": {
+    "displayName": "[Custom] Audit DDoS IP Protection on Public IPs",
+    "policyType": "Custom",
+    "mode": "Indexed",
+    "description": "Azure DDoS IP Protection should be enabled on Standard SKU public IP addresses to protect individual public IPs against volumetric and protocol DDoS attacks. This policy audits public IP addresses whose 'ddosSettings.protectionMode' is not set to 'Enabled'. DDoS IP Protection is only supported on the Standard SKU, so Basic SKU public IPs are excluded from evaluation. Learn more at: https://learn.microsoft.com/azure/ddos-protection/manage-ddos-ip-protection-portal.",
+    "metadata": {
+      "version": "1.0.0",
+      "category": "Network"
+    },
+    "parameters": {
+      "effect": {
+        "type": "String",
+        "metadata": {
+          "displayName": "Effect",
+          "description": "Enable or disable the execution of the policy. 'Deny' blocks creation/update of non-compliant public IPs, 'Audit' only reports them, 'Disabled' turns the policy off."
+        },
+        "allowedValues": [
+          "Audit",
+          "Deny",
+          "Disabled"
+        ],
+        "defaultValue": "Audit"
+      }
+    },
+    "policyRule": {
+      "if": {
+        "allOf": [
+          {
+            "field": "type",
+            "equals": "Microsoft.Network/publicIPAddresses"
+          },
+          {
+            "field": "Microsoft.Network/publicIPAddresses/sku.name",
+            "equals": "Standard"
+          },
+          {
+            "anyOf": [
+              {
+                "field": "Microsoft.Network/publicIPAddresses/ddosSettings.protectionMode",
+                "exists": "false"
+              },
+              {
+                "field": "Microsoft.Network/publicIPAddresses/ddosSettings.protectionMode",
+                "notEquals": "Enabled"
+              }
+            ]
+          }
+        ]
+      },
+      "then": {
+        "effect": "[parameters('effect')]"
+      }
+    }
+  }
+}

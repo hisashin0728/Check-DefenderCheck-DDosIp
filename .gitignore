@@ -1,0 +1,6 @@
+# VS Code workspace settings (machine-specific)
+.vscode/
+
+# OS files
+.DS_Store
+Thumbs.db

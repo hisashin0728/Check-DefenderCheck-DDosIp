@@ -1,0 +1,117 @@
+{
+  "$schema": "https://schema.management.azure.com/schemas/2018-05-01/subscriptionDeploymentTemplate.json#",
+  "contentVersion": "1.0.0.0",
+  "metadata": {
+    "_generator": {
+      "name": "AzPolicy-DefenderCheck-DDosIp"
+    },
+    "description": "Deploys a custom Azure Policy that audits whether Azure DDoS IP Protection is enabled on Standard SKU public IP addresses, and assigns it to the target subscription."
+  },
+  "parameters": {
+    "policyEffect": {
+      "type": "string",
+      "defaultValue": "Audit",
+      "allowedValues": [
+        "Audit",
+        "Deny",
+        "Disabled"
+      ],
+      "metadata": {
+        "description": "ポリシーの効果。'Audit' は非準拠を報告のみ、'Deny' は非準拠な Public IP の作成・更新をブロック、'Disabled' はポリシーを無効化します。"
+      }
+    }
+  },
+  "variables": {
+    "policyDefinitionName": "audit-ddos-ip-protection",
+    "policyAssignmentName": "ddos-ip-prot-audit",
+    "displayName": "[Custom] Audit DDoS IP Protection on Public IPs"
+  },
+  "resources": [
+    {
+      "type": "Microsoft.Authorization/policyDefinitions",
+      "apiVersion": "2021-06-01",
+      "name": "[variables('policyDefinitionName')]",
+      "properties": {
+        "policyType": "Custom",
+        "mode": "Indexed",
+        "displayName": "[variables('displayName')]",
+        "description": "Azure DDoS IP Protection should be enabled on Standard SKU public IP addresses to protect individual public IPs against volumetric and protocol DDoS attacks. This policy audits public IP addresses whose 'ddosSettings.protectionMode' is not set to 'Enabled'. DDoS IP Protection is only supported on the Standard SKU, so Basic SKU public IPs are excluded from evaluation. Learn more at: https://learn.microsoft.com/azure/ddos-protection/manage-ddos-ip-protection-portal.",
+        "metadata": {
+          "version": "1.0.0",
+          "category": "Network"
+        },
+        "parameters": {
+          "effect": {
+            "type": "String",
+            "metadata": {
+              "displayName": "Effect",
+              "description": "Enable or disable the execution of the policy. 'Deny' blocks creation/update of non-compliant public IPs, 'Audit' only reports them, 'Disabled' turns the policy off."
+            },
+            "allowedValues": [
+              "Audit",
+              "Deny",
+              "Disabled"
+            ],
+            "defaultValue": "Audit"
+          }
+        },
+        "policyRule": {
+          "if": {
+            "allOf": [
+              {
+                "field": "type",
+                "equals": "Microsoft.Network/publicIPAddresses"
+              },
+              {
+                "field": "Microsoft.Network/publicIPAddresses/sku.name",
+                "equals": "Standard"
+              },
+              {
+                "anyOf": [
+                  {
+                    "field": "Microsoft.Network/publicIPAddresses/ddosSettings.protectionMode",
+                    "exists": "false"
+                  },
+                  {
+                    "field": "Microsoft.Network/publicIPAddresses/ddosSettings.protectionMode",
+                    "notEquals": "Enabled"
+                  }
+                ]
+              }
+            ]
+          },
+          "then": {
+            "effect": "[parameters('effect')]"
+          }
+        }
+      }
+    },
+    {
+      "type": "Microsoft.Authorization/policyAssignments",
+      "apiVersion": "2022-06-01",
+      "name": "[variables('policyAssignmentName')]",
+      "dependsOn": [
+        "[subscriptionResourceId('Microsoft.Authorization/policyDefinitions', variables('policyDefinitionName'))]"
+      ],
+      "properties": {
+        "displayName": "[variables('displayName')]",
+        "policyDefinitionId": "[subscriptionResourceId('Microsoft.Authorization/policyDefinitions', variables('policyDefinitionName'))]",
+        "parameters": {
+          "effect": {
+            "value": "[parameters('policyEffect')]"
+          }
+        }
+      }
+    }
+  ],
+  "outputs": {
+    "policyDefinitionId": {
+      "type": "string",
+      "value": "[subscriptionResourceId('Microsoft.Authorization/policyDefinitions', variables('policyDefinitionName'))]"
+    },
+    "policyAssignmentId": {
+      "type": "string",
+      "value": "[subscriptionResourceId('Microsoft.Authorization/policyAssignments', variables('policyAssignmentName'))]"
+    }
+  }
+}
